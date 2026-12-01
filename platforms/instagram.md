@@ -34,7 +34,7 @@
   - リール：`"video":"reel.mp4"`（表紙は `"cover":"cover.jpg"`）。フィードにも出る
   - ストーリーズ：`{"story":true,"publish_at":…,"approved":true,"images":[…]}`（1080×1920、scripts/story_cards.py）
 - 出し方・遅れたときの手動実行は platforms/threads.md と同じ（publish.yml）。予約の1分後に手動実行するリマインダーも毎回入れる（自動実行は40〜60分遅れるため。2026-11-11 運営者OKの Threads と同じやり方）
-- プロフィールのリンクの編集はスマホのアプリからだけ（運営者）。いまは note が1本目
+- プロフィールの編集（自己紹介文・リンク）は、接続（instagram-cli の update-bio）でもアプリでもできる。2026-12-01にユーロが接続経由で実施して読み戻し確認済み（以前の「アプリからだけ」は古い情報だった）。リンクは note が1本目
 
 ## Amazon
 - 投稿・ストーリーズに Amazon のリンクを貼らない（CLAUDE.md の8）
