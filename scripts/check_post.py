@@ -2,7 +2,8 @@
 
 Usage:
   python3 scripts/check_post.py x "本文"                X の数え方での長さ（280以内か）
-  python3 scripts/check_post.py x-source "返信"         X の出典の返信：URL・@・ドメインに見える名前がないか
+  python3 scripts/check_post.py x-source "返信"         X の出典の返信：出典の URL があるか、URL の行に媒体名があるか、
+                                                       ドメインに見える媒体名・@・Threads の URL がないか（platforms/x.md）
   python3 scripts/check_post.py threads "本文"          Threads：「#」なし、500字以内
   python3 scripts/check_post.py instagram "本文"        Instagram：Amazonリンクなし、ハッシュタグ3〜5個
   python3 scripts/check_post.py tiktok "本文"           TikTok：Amazonリンクなし
@@ -23,6 +24,8 @@ URL = re.compile(r"https?://\S+|(?<![A-Za-z0-9-])[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+
 FLAG = re.compile(r"[\U0001F1E6-\U0001F1FF]{2}")
 AMAZON = re.compile(r"amazon\.co\.jp|amzn\.(?:to|asia)|amazon\.com", re.I)
 AT = re.compile(r"[@＠]\w")
+HTTP = re.compile(r"https?://\S+", re.I)
+THREADS_URL = re.compile(r"https?://(?:www\.)?threads\.(?:net|com)/", re.I)
 PR_HEAD = "※この記事にはアフィリエイトリンク（PR）が含まれます。"
 ASSOC = "Amazonのアソシエイトとして、Eurogridは適格販売により収入を得ています。"
 X_JSON_KEYS = {"text", "reply"}  # 出す前の正本はこの2つだけ
@@ -73,8 +76,17 @@ def check(kind, text, label=None):
         else:
             print(f"{where}X: {w}/280")
     if kind == "x-source":
-        if URL.search(text):
-            errs.append(f"{where}X の出典: URL かドメインに見える名前がある（{URL.search(text).group(0)}）。媒体名だけにする")
+        # 2026-12-01 運営者決定：出典の URL を X の返信に直接書く（platforms/x.md）
+        if not HTTP.search(text):
+            errs.append(f"{where}X の出典: 出典の URL がない（媒体名と URL を1媒体1行で直接書く）")
+        if THREADS_URL.search(text):
+            errs.append(f"{where}X の出典: Threads の投稿の URL がある（Threads 経由は廃止。出典の URL を直接書く）")
+        bare = URL.search(HTTP.sub(" ", text))
+        if bare:
+            errs.append(f"{where}X の出典: ドメインに見える媒体名がある（{bare.group(0)}）。「Crash.net」は「英語の Crash」のように書く")
+        for line in text.splitlines():
+            if HTTP.search(line) and not HTTP.sub("", line).replace("出典：", "").strip():
+                errs.append(f"{where}X の出典: 媒体名のない URL の行がある（{line.strip()}）。1行に媒体名と URL を書く")
         if AT.search(text):
             errs.append(f"{where}X の出典: 「@」がある（本人に通知が飛ぶ）")
     if kind in ("x", "x-source", "threads", "instagram", "tiktok") and AMAZON.search(text):

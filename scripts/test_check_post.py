@@ -65,22 +65,38 @@ class Text(unittest.TestCase):
     def test_x_too_long(self):
         self.assertEqual(run("x", "あ" * 141)[0], 1)
 
-    def test_x_source_names_only_ok(self):
-        self.assertEqual(run("x-source", "出典：Motorsport スペイン版（11/12）。URLはThreadsの同じ投稿の返信に")[0], 0)
+    # X の出典の返信は、媒体名と出典の URL を1媒体1行で直接書く（2026-12-01 運営者決定、platforms/x.md）
+    def test_x_source_with_url_ok(self):
+        self.assertEqual(run("x-source", "出典：\nMOTOSAN https://www.motosan.es/a\nOA Sport https://www.oasport.it/b")[0], 0)
+        self.assertEqual(run("x-source", "出典：英語の Crash ライブ（12/1） https://www.crash.net/a")[0], 0)
 
-    def test_x_source_url(self):
+    def test_x_source_long_url_counts_23(self):
+        # URL は長さに関係なく23。長い URL でも 280 を超えない
+        code, out = run("x-source", "出典：\nOA Sport https://www.oasport.it/" + "a" * 300)
+        self.assertEqual(code, 0, out)
+        self.assertIn("X: 39/280", out)
+
+    def test_x_source_old_names_only_ng(self):
+        # 旧形（媒体名だけ＋「URLはThreadsの同じ投稿の返信に」）は飛び先がないので NG
+        self.assertEqual(run("x-source", "出典：Motorsport スペイン版（11/12）。URLはThreadsの同じ投稿の返信に")[0], 1)
+
+    def test_x_source_url_without_name(self):
         self.assertEqual(run("x-source", "出典：https://example.com/a")[0], 1)
 
+    def test_x_source_threads_url(self):
+        for u in ("https://www.threads.net/@eurogrid_jp/post/abc", "https://www.threads.com/@eurogrid_jp/post/abc"):
+            self.assertEqual(run("x-source", "出典：\nThreads " + u)[0], 1, u)
+
     def test_x_source_domain(self):
-        self.assertEqual(run("x-source", "出典：Crash.net")[0], 1)
+        self.assertEqual(run("x-source", "出典：\nCrash.net https://www.crash.net/a")[0], 1)
 
     def test_x_source_domain_followed_by_japanese(self):
-        self.assertEqual(run("x-source", "出典：Motorsport.com日本版")[0], 1)
-        self.assertEqual(run("x-source", "出典：Crash.netの記事")[0], 1)
+        self.assertEqual(run("x-source", "出典：\nMotorsport.com日本版 https://jp.motorsport.com/a")[0], 1)
+        self.assertEqual(run("x-source", "出典：\nCrash.netの記事 https://www.crash.net/a")[0], 1)
 
     def test_x_source_domain_upper_and_other_tld(self):
-        for t in ("出典：CRASH.NET", "出典：youtu.be/abc", "出典：autosport.co.uk", "出典：motorsport.tv"):
-            self.assertEqual(run("x-source", t)[0], 1, t)
+        for t in ("CRASH.NET", "youtu.be/abc", "autosport.co.uk", "motorsport.tv"):
+            self.assertEqual(run("x-source", f"出典：\n{t} https://example.com/a")[0], 1, t)
 
     def test_x_weight_domain_counts_23(self):
         # 「Motorsport.com」はリンク扱いで23。全角136字＋リンクで 272+23 > 280
@@ -94,7 +110,7 @@ class Text(unittest.TestCase):
         self.assertEqual(run("instagram", "本文 ＃a ＃b ＃c")[0], 0)
 
     def test_x_source_at(self):
-        self.assertEqual(run("x-source", "出典：@motogp")[0], 1)
+        self.assertEqual(run("x-source", "出典：\n@motogp https://www.motogp.com/a")[0], 1)
 
     def test_threads_hash(self):
         self.assertEqual(run("threads", "本文 #MotoGP")[0], 1)
@@ -135,7 +151,7 @@ def folder(post=None, x=None):
 
 TH = {"platform": "threads", "publish_at": "2026-11-13T12:08:00+09:00", "text": "本文",
       "topic_tag": "MotoGP", "reply": "出典\nMotosan https://www.motosan.es/a"}
-XJ = {"text": "本文", "reply": "出典：Motosan（11/9）。URLはThreadsの同じ投稿の返信に"}
+XJ = {"text": "本文", "reply": "出典：\nMotosan https://www.motosan.es/a"}
 
 
 class Folder(unittest.TestCase):
@@ -166,8 +182,11 @@ class Folder(unittest.TestCase):
     def test_topic_tag(self):
         self.assertEqual(self.check(dict(TH, topic_tag="F1"))[0], 1)
 
-    def test_x_json_url_in_reply(self):
-        self.assertEqual(self.check(x=dict(XJ, reply="出典 https://www.motosan.es/a"))[0], 1)
+    def test_x_json_url_in_reply_ok(self):
+        self.assertEqual(self.check(x=dict(XJ, reply="出典：\nMotosan https://www.motosan.es/a"))[0], 0)
+
+    def test_x_json_old_names_only_reply_ng(self):
+        self.assertEqual(self.check(x=dict(XJ, reply="出典：Motosan（11/9）。URLはThreadsの同じ投稿の返信に"))[0], 1)
 
     def test_x_json_extra_key(self):
         self.assertEqual(self.check(x=dict(XJ, image="a.png"))[0], 1)
@@ -205,13 +224,16 @@ class Folder(unittest.TestCase):
 
 
 class RealPosts(unittest.TestCase):
-    """11/12 以降（X の出典は媒体名だけ）に出した投稿が通ること。"""
+    """2026-12-01 の決定（X の出典の URL を返信に直接書く）以降に出した投稿が通ること。"""
 
     def test_published_after_rule(self):
         root = SCRIPT.parent.parent / "posts"
-        for name in ("2026-11-13-th-marquez", "2026-11-13-th-dovizioso", "2026-11-13-ig-ogura"):
-            if (root / name).exists():
-                code, out = run("folder", str(root / name))
+        # 出典の返信（x-source）だけを見る。x.json のほかの項目は投稿の記録なので、ここでは見ない
+        for name in ("2026-12-02-th-marquez-final-run", "2026-12-02-th-bagnaia-aprilia-first-day"):
+            xp = root / name / "x.json"
+            if xp.exists():
+                reply = json.loads(xp.read_text(encoding="utf-8"))["reply"]
+                code, out = run("x-source", reply)
                 self.assertEqual(code, 0, f"{name}\n{out}")
 
 
