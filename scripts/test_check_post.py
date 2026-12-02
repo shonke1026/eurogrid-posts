@@ -245,6 +245,38 @@ class Folder(unittest.TestCase):
     def test_x_json_replies_not_list_ng(self):
         self.assertEqual(self.check(x={"text": "本文", "replies": "⚠️ネタバレ：結果"})[0], 1)
 
+    def test_x_json_reply_and_replies_together_ng(self):
+        x = {"text": "本文", "reply": "出典：\nMotosan https://www.motosan.es/a",
+             "replies": ["⚠️ネタバレ：結果", "出典：\nMotosan https://www.motosan.es/a"]}
+        code, out = self.check(x=x)
+        self.assertEqual(code, 1)
+        self.assertIn("一緒", out)
+
+    def test_x_json_replies_only_one_ng(self):
+        code, out = self.check(x={"text": "本文", "replies": ["⚠️ネタバレ：結果"]})
+        self.assertEqual(code, 1)
+        self.assertIn("2つ以上", out)
+
+    def test_x_json_replies_three_ok(self):
+        x = {"text": "本文", "replies": ["⚠️ネタバレ：結果", "出典：\nMotosan https://www.motosan.es/a",
+                                       "出典：\nOA Sport https://www.oasport.it/b"]}
+        code, out = self.check(x=x)
+        self.assertEqual(code, 0, out)
+        self.assertIn("x.json replies[3]", out)
+
+    def test_x_json_replies_middle_not_source_ng(self):
+        x = {"text": "本文", "replies": ["⚠️ネタバレ：結果", "出典：Motosan（11/9）",
+                                       "出典：\nOA Sport https://www.oasport.it/b"]}
+        code, out = self.check(x=x)
+        self.assertEqual(code, 1)
+        self.assertIn("replies[2]", out)
+
+    def test_x_json_replies_second_without_head_ng(self):
+        x = {"text": "本文", "replies": ["⚠️ネタバレ：結果", "Motosan https://www.motosan.es/a"]}
+        code, out = self.check(x=x)
+        self.assertEqual(code, 1)
+        self.assertIn("「出典：」で始まっていない", out)
+
     def test_x_json_note_posted_by_ok(self):
         x = dict(XJ, status_ids=["1", "2"], posted_at="2026-12-02T07:54:00+09:00", posted_by="euro", note="記録メモ")
         self.assertEqual(self.check(x=x)[0], 0)

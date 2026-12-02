@@ -29,7 +29,7 @@ HTTP = re.compile(r"https?://\S+", re.I)
 THREADS_URL = re.compile(r"https?://(?:www\.)?threads\.(?:net|com)/", re.I)
 PR_HEAD = "※この記事にはアフィリエイトリンク（PR）が含まれます。"
 ASSOC = "Amazonのアソシエイトとして、Eurogridは適格販売により収入を得ています。"
-X_JSON_KEYS = {"text", "reply", "replies"}  # 出す前の正本。返信が1つ（出典だけ）なら reply、2つなら replies
+X_JSON_KEYS = {"text", "reply", "replies"}  # 出す前の正本。返信が1つ（出典だけ）なら reply、2つ以上なら replies（一緒には使わない）
 X_JSON_AFTER = {"status_ids", "posted_at"}  # 出したあとに足す
 X_JSON_OPTIONAL = {"posted_by", "note"}  # 任意。posted_by＝投稿した担当、note＝記録メモ。中身は見ない（2026-12-03 ユーロ決定）
 SPOILER_HEAD = "⚠️ネタバレ："  # 24時間以内の返信1の書き出し（platforms/x.md）
@@ -197,16 +197,24 @@ def check_folder(folder):
         checked.append("x.json text")
         if not x.get("reply") and not x.get("replies"):
             errs.append("x.json: reply（出典の返信）も replies もない")
-        # reply 単独：出典の返信として見る。replies：最初＝「⚠️ネタバレ：」で始まる中身、最後＝出典（2026-12-03 ユーロ決定）
+        if x.get("reply") and x.get("replies"):
+            errs.append("x.json: reply と replies を一緒に使っている（どちらか一方だけ）")
+        # reply 単独：出典の返信として見る。replies：2つ以上。最初＝「⚠️ネタバレ：」で始まる中身、2番目以降＝すべて出典（「出典：」で始まり x-source に合う）（2026-12-03 ユーロ決定）
         found = _replies(x, errs, "x.json")
         chain = [(l, r) for l, r in found if l.startswith("replies")]
+        if isinstance(x.get("replies"), list) and x.get("replies") and len(x["replies"]) < 2:
+            errs.append("x.json: replies が1つだけ（replies は2つ以上。返信が出典だけなら reply）")
         for label, r in found:
-            if label == "reply" or (chain and (label, r) == chain[-1]):
+            if label == "reply":
                 errs += check("x-source", r, f"x.json {label}")
-            else:
+            elif (label, r) == chain[0]:
                 errs += check("x", r, f"x.json {label}")
-            if chain and (label, r) == chain[0] and not r.startswith(SPOILER_HEAD):
-                errs.append(f"x.json {label}: 最初の返信が「{SPOILER_HEAD}」で始まっていない")
+                if not r.startswith(SPOILER_HEAD):
+                    errs.append(f"x.json {label}: 最初の返信が「{SPOILER_HEAD}」で始まっていない")
+            else:
+                errs += check("x-source", r, f"x.json {label}")
+                if not r.startswith("出典："):
+                    errs.append(f"x.json {label}: 2番目以降の返信が「出典：」で始まっていない")
             checked.append(f"x.json {label}")
         if bool(x.get("status_ids")) != bool(x.get("posted_at")):
             errs.append("x.json: status_ids と posted_at は両方そろえて書く")
