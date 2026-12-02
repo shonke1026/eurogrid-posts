@@ -3,6 +3,7 @@
 Usage:
   python3 scripts/check_post.py x "本文"                X の数え方での長さ（280以内か）
   python3 scripts/check_post.py x-source "返信"         X の出典の返信：出典の URL があるか、URL の行に媒体名があるか、
+                                                       URL の後ろに文字が続いていないか（URL は行末まで）、
                                                        ドメインに見える媒体名・@・Threads の URL がないか（platforms/x.md）
   python3 scripts/check_post.py threads "本文"          Threads：「#」なし、500字以内
   python3 scripts/check_post.py instagram "本文"        Instagram：Amazonリンクなし、ハッシュタグ3〜5個
@@ -28,8 +29,10 @@ HTTP = re.compile(r"https?://\S+", re.I)
 THREADS_URL = re.compile(r"https?://(?:www\.)?threads\.(?:net|com)/", re.I)
 PR_HEAD = "※この記事にはアフィリエイトリンク（PR）が含まれます。"
 ASSOC = "Amazonのアソシエイトとして、Eurogridは適格販売により収入を得ています。"
-X_JSON_KEYS = {"text", "reply"}  # 出す前の正本はこの2つだけ
+X_JSON_KEYS = {"text", "reply", "replies"}  # 出す前の正本。返信が1つ（出典だけ）なら reply、2つなら replies
 X_JSON_AFTER = {"status_ids", "posted_at"}  # 出したあとに足す
+X_JSON_OPTIONAL = {"posted_by", "note"}  # 任意。posted_by＝投稿した担当、note＝記録メモ。中身は見ない（2026-12-03 ユーロ決定）
+SPOILER_HEAD = "⚠️ネタバレ："  # 24時間以内の返信1の書き出し（platforms/x.md）
 TEXT_KINDS = ("x", "x-source", "threads", "instagram", "tiktok", "note-title")
 KINDS = TEXT_KINDS + ("note-body", "folder")
 
@@ -87,6 +90,12 @@ def check(kind, text, label=None):
         for line in text.splitlines():
             if HTTP.search(line) and not HTTP.sub("", line).replace("出典：", "").strip():
                 errs.append(f"{where}X の出典: 媒体名のない URL の行がある（{line.strip()}）。1行に媒体名と URL を書く")
+            # 2026-12-03 ユーロ決定：URL の後ろに文字を続けない（URL は行末まで）。
+            # 空白なしで続けた全角の文字は URL の一部に見えるので、URL に ASCII 以外の文字が入っていても NG
+            for m in HTTP.finditer(line):
+                if line[m.end():].strip() or not m.group(0).isascii():
+                    errs.append(f"{where}X の出典: URL の後ろに文字が続いている（{line.strip()}）。URL は行末に置く")
+                    break
         if AT.search(text):
             errs.append(f"{where}X の出典: 「@」がある（本人に通知が飛ぶ）")
     if kind in ("x", "x-source", "threads", "instagram", "tiktok") and AMAZON.search(text):
@@ -181,15 +190,23 @@ def check_folder(folder):
             errs.append(f"予約がちょうどの分（:{m.group(1)}）")
     if xp.exists():
         x = _load_json(xp)
-        extra = set(x) - X_JSON_KEYS - X_JSON_AFTER
+        extra = set(x) - X_JSON_KEYS - X_JSON_AFTER - X_JSON_OPTIONAL
         if extra:
-            errs.append(f"x.json: 決まりにない項目 {sorted(extra)}（text・reply、出したあとは status_ids・posted_at だけ）")
+            errs.append(f"x.json: 決まりにない項目 {sorted(extra)}（text・reply・replies、出したあとは status_ids・posted_at、任意で posted_by・note だけ）")
         errs += _text("x", x.get("text"), "x.json text")
         checked.append("x.json text")
-        if not x.get("reply"):
-            errs.append("x.json: reply（出典の返信）がない")
-        for label, r in _replies(x, errs, "x.json"):
-            errs += check("x-source", r, f"x.json {label}")
+        if not x.get("reply") and not x.get("replies"):
+            errs.append("x.json: reply（出典の返信）も replies もない")
+        # reply 単独：出典の返信として見る。replies：最初＝「⚠️ネタバレ：」で始まる中身、最後＝出典（2026-12-03 ユーロ決定）
+        found = _replies(x, errs, "x.json")
+        chain = [(l, r) for l, r in found if l.startswith("replies")]
+        for label, r in found:
+            if label == "reply" or (chain and (label, r) == chain[-1]):
+                errs += check("x-source", r, f"x.json {label}")
+            else:
+                errs += check("x", r, f"x.json {label}")
+            if chain and (label, r) == chain[0] and not r.startswith(SPOILER_HEAD):
+                errs.append(f"x.json {label}: 最初の返信が「{SPOILER_HEAD}」で始まっていない")
             checked.append(f"x.json {label}")
         if bool(x.get("status_ids")) != bool(x.get("posted_at")):
             errs.append("x.json: status_ids と posted_at は両方そろえて書く")

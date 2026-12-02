@@ -109,6 +109,22 @@ class Text(unittest.TestCase):
     def test_instagram_fullwidth_tags(self):
         self.assertEqual(run("instagram", "本文 ＃a ＃b ＃c")[0], 0)
 
+    # URL の後ろに文字を続けない（URL は行末まで）（2026-12-03 ユーロ決定、platforms/x.md）
+    def test_x_source_text_after_url_ng(self):
+        for t in ("出典：\nOA Sport https://www.oasport.it/a（12/1）",
+                  "出典：\nOA Sport https://www.oasport.it/a。",
+                  "出典：\nOA Sport https://www.oasport.it/a 12/1の記事",
+                  "出典：\nOA Sport https://www.oasport.it/a MOTOSAN https://www.motosan.es/b"):
+            self.assertEqual(run("x-source", t)[0], 1, t)
+
+    def test_x_source_url_at_line_end_ok(self):
+        self.assertEqual(run("x-source", "出典：\nOA Sport https://www.oasport.it/a  \nMOTOSAN https://www.motosan.es/b")[0], 0)
+
+    def test_x_source_one_medium_two_urls_ok(self):
+        # 1媒体に URL が2つのときは、媒体名の修飾を変えて2行にする（2026-12-03 ユーロ決定）
+        t = "出典：\n英語の Crash ライブ（12/1） https://www.crash.net/a\n英語の Crash 記事（12/1） https://www.crash.net/b"
+        self.assertEqual(run("x-source", t)[0], 0)
+
     def test_x_source_at(self):
         self.assertEqual(run("x-source", "出典：\n@motogp https://www.motogp.com/a")[0], 1)
 
@@ -199,6 +215,40 @@ class Folder(unittest.TestCase):
     def test_x_json_without_reply(self):
         self.assertEqual(self.check(x={"text": "本文"})[0], 1)
 
+    # 24時間以内の返信2つは replies に出た順で（2026-12-03 ユーロ決定）
+    def test_x_json_replies_ok(self):
+        x = {"text": "本文", "replies": ["⚠️ネタバレ：結果\n\n中身", "出典：\nMotosan https://www.motosan.es/a"]}
+        code, out = self.check(x=x)
+        self.assertEqual(code, 0, out)
+        self.assertIn("x.json replies[1]", out)
+        self.assertIn("x.json replies[2]", out)
+
+    def test_x_json_replies_first_not_spoiler_ng(self):
+        x = {"text": "本文", "replies": ["結果\n\n中身", "出典：\nMotosan https://www.motosan.es/a"]}
+        code, out = self.check(x=x)
+        self.assertEqual(code, 1)
+        self.assertIn("ネタバレ", out)
+
+    def test_x_json_replies_last_not_source_ng(self):
+        for last in ("出典：Motosan（11/9）。URLはThreadsの同じ投稿の返信に", "出典：\nCrash.net https://www.crash.net/a",
+                     "出典：\nMotosan https://www.motosan.es/a（12/1）"):
+            x = {"text": "本文", "replies": ["⚠️ネタバレ：結果", last]}
+            self.assertEqual(self.check(x=x)[0], 1, last)
+
+    def test_x_json_replies_first_too_long_ng(self):
+        x = {"text": "本文", "replies": ["⚠️ネタバレ：" + "あ" * 140, "出典：\nMotosan https://www.motosan.es/a"]}
+        self.assertEqual(self.check(x=x)[0], 1)
+
+    def test_x_json_replies_empty_item_ng(self):
+        self.assertEqual(self.check(x={"text": "本文", "replies": ["⚠️ネタバレ：結果", ""]})[0], 1)
+
+    def test_x_json_replies_not_list_ng(self):
+        self.assertEqual(self.check(x={"text": "本文", "replies": "⚠️ネタバレ：結果"})[0], 1)
+
+    def test_x_json_note_posted_by_ok(self):
+        x = dict(XJ, status_ids=["1", "2"], posted_at="2026-12-02T07:54:00+09:00", posted_by="euro", note="記録メモ")
+        self.assertEqual(self.check(x=x)[0], 0)
+
     def test_publish_at_null(self):
         self.assertEqual(self.check(dict(TH, publish_at=None))[0], 0)
 
@@ -224,17 +274,19 @@ class Folder(unittest.TestCase):
 
 
 class RealPosts(unittest.TestCase):
-    """2026-12-01 の決定（X の出典の URL を返信に直接書く）以降に出した投稿が通ること。"""
+    """2026-12-01 の決定（X の出典の URL を返信に直接書く）以降に出した投稿が folder で通ること。
+    12/2 の2本は 2026-12-03 のユーロ決定で replies 形式に直した。"""
 
     def test_published_after_rule(self):
         root = SCRIPT.parent.parent / "posts"
-        # 出典の返信（x-source）だけを見る。x.json のほかの項目は投稿の記録なので、ここでは見ない
         for name in ("2026-12-02-th-marquez-final-run", "2026-12-02-th-bagnaia-aprilia-first-day"):
-            xp = root / name / "x.json"
-            if xp.exists():
-                reply = json.loads(xp.read_text(encoding="utf-8"))["reply"]
-                code, out = run("x-source", reply)
-                self.assertEqual(code, 0, f"{name}\n{out}")
+            d = root / name
+            self.assertTrue((d / "x.json").exists(), name)
+            x = json.loads((d / "x.json").read_text(encoding="utf-8"))
+            self.assertNotIn("reply", x, name)
+            self.assertEqual(len(x["replies"]) + 1, len(x["status_ids"]), name)
+            code, out = run("folder", str(d))
+            self.assertEqual(code, 0, f"{name}\n{out}")
 
 
 if __name__ == "__main__":
