@@ -131,7 +131,7 @@
 ## 11. 1回分の作り方（担当の流れ）
 1. researcher（.claude/agents/researcher.md）：出典パックを作る。スペイン側・イタリア側の記事、URL、要点、数字
    - そのあと scout（.claude/agents/scout.md）：researcher とは別に、拾うべき話題を2段階で探す（先に独立して洗い出し、そのあと出典パックと見比べる）。拾い漏れは researcher に戻し、researcher が足すか見送りの理由を書く
-2. formatter（.claude/agents/formatter.md）：このファイルと、その回に出す媒体の platforms/*.md だけを読んで、媒体ごとの案を作る
+2. formatter（.claude/agents/formatter.md）：このファイルと names.md（表記の表と呼び方）と、その回に出す媒体の platforms/*.md だけを読んで、媒体ごとの案を作る
 3. copywriter（.claude/agents/copywriter.md）：formatter の本文ができたあと、SNS の1行目・画像の大見出し・note のタイトルの候補を3〜5案出し、推奨案を1つ決める（2026-11-24 運営者の指示で新設。11/25 の朝から）
 4. readability（.claude/agents/readability.md）：copywriter のあと、文章の形だけを見る（段落・文の長さ、見出しの流れ、冒頭の地図、ハッシュタグなどの付帯要素）。事実・出典・表記は見ない。判定は数字つき（2026-11-24 運営者の指示で新設。11/25 の朝から）
 5. auditor（.claude/agents/auditor.md）：作った人とは別に、チェックリストで照らし合わせる。タイトル（copywriter の推奨案）も見る。だめなら formatter か copywriter に戻す
