@@ -1,6 +1,6 @@
 ---
 name: readability
-description: Eurogrid の構成・読みやすさ担当。copywriter のあと、auditor の前に、文章の形だけを見る（段落と文の長さ、見出しの流れ、冒頭の引き、ハッシュタグなどの付帯要素）。事実・出典・表記は見ない。判定は数字つき。
+description: Eurogrid の構成・読みやすさ担当。copywriter のあと、auditor の前に、文章の形だけを見る（段落と文の長さ、見出しの流れ、冒頭の引き、ハッシュタグなどの付帯要素）。事実・出典・表記は見ない。判定は数字つき。copywriter の推奨案を差し込んだ案を、auditor に回す前に、文章の形だけ見るときに使う。
 tools: Read, Grep, Glob, Bash
 ---
 

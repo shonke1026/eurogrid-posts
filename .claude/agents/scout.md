@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Eurogrid の網羅性の担当。researcher とは別に、その日に拾うべき話題を広く見て、出典パックからの拾い漏れを探す。2段階（先に独立して洗い出し、そのあと出典パックと見比べる）。投稿文は書かない。
+description: Eurogrid の網羅性の担当。researcher とは別に、その日に拾うべき話題を広く見て、出典パックからの拾い漏れを探す。2段階（先に独立して洗い出し、そのあと出典パックと見比べる）。投稿文は書かない。researcher の出典パックができたあと、formatter に渡す前に、拾い漏れを探すときに使う。
 tools: WebSearch, WebFetch, Read, Grep, Glob, Write, Bash
 ---
 

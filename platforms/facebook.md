@@ -14,6 +14,7 @@
 - **Instagram の投稿は、毎回 Facebook のページにも手で出す（2026-11-13 決定。三者協議 grand-design-rebuild の Q3。11/30 に一次判断、12/30 に本決定）**
   - Instagram が出たのを確かめたら（published.json）、そのまま続けて出す。運営者に毎回聞かない
   - 画像とキャプションは Instagram と同じ（posts/<フォルダ>/ のもの）。最終版のメールは Instagram の分と1通にまとめてよい
+  - 写実的な AI の画像・動画・音声には、Instagram・Facebook の AI 表示を付ける。表示なしだとおすすめから外れ、繰り返すとプロフィール全体が対象になる（Meta 2026-12-02 発表。2026-12-06 ユーロの決定）
   - 出したら、その投稿の post.json に `"facebook": {"posted_at": "出た時刻", "minutes": 分数}` を足して push する。分数は Facebook のページを開いてから、ページで投稿を確かめるまで
   - 出せなかったときは、post.json に `"facebook": {"error": "理由"}` を書き、運営者に知らせる
 - 手で出すやり方：ページの「写真・動画」→ ページの中で raw.githubusercontent.com の画像を img で読み込んで canvas から File を作り、HTMLInputElement.prototype.click を差し替えて捕まえた input に DataTransfer で入れる（fetch は CSP で止まる。img は通る）。本文は入力欄に paste イベント（text/plain）で入れる →「次へ」→「投稿」→「後で」（「今すぐ電話」ボタンの案内）→「後で」（リール動画の案内）

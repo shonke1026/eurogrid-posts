@@ -33,6 +33,7 @@
   - カルーセル：`{"publish_at":"…+09:00","approved":true,"caption":"…","images":["c1.jpg","c2.jpg",…]}`（JPEGのみ）
   - リール：`"video":"reel.mp4"`（表紙は `"cover":"cover.jpg"`）。フィードにも出る
   - ストーリーズ：`{"story":true,"publish_at":…,"approved":true,"images":[…]}`（1080×1920、scripts/story_cards.py）
+- 写実的な AI の画像・動画・音声には、Instagram・Facebook の AI 表示を付ける。表示なしだとおすすめから外れ、繰り返すとプロフィール全体が対象になる（Meta 2026-12-02 発表。2026-12-06 ユーロの決定）
 - 出し方・遅れたときの手動実行は platforms/threads.md と同じ（publish.yml）。予約の1分後に手動実行するリマインダーも毎回入れる（自動実行は40〜60分遅れるため。2026-11-11 運営者OKの Threads と同じやり方）
 - プロフィールの編集（自己紹介文・リンク）は、接続（instagram-cli の update-bio）でもアプリでもできる。2026-12-01にユーロが接続経由で実施して読み戻し確認済み（以前の「アプリからだけ」は古い情報だった）。リンクは note が1本目
 

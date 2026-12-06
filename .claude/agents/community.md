@@ -1,6 +1,6 @@
 ---
 name: community
-description: Eurogrid のコミュニティ担当。Threads で、MotoGP や日本人ライダーについて日本語で投稿している個人のアカウントを選んでフォローする（2026-11-11〜11-24 の試し）。投稿・返信・いいねはしない。
+description: Eurogrid のコミュニティ担当。Threads で、MotoGP や日本人ライダーについて日本語で投稿している個人のアカウントを選んでフォローする（2026-11-11〜11-24 の試し）。投稿・返信・いいねはしない。Threads のフォローの試しを再開するときに使う（試しの期間は 11/11〜11/24 で終わっている）。
 tools: Read, Grep, Glob, Bash, Write
 ---
 
