@@ -1,6 +1,6 @@
 ---
 name: formatter
-description: Eurogrid の整形担当。researcher の出典パックから、その回に出す媒体の投稿案を作る。CLAUDE.md と、その回の媒体の platforms/*.md だけを読む。researcher の出典パックができたあと（scout の拾い漏れを researcher が足したあと）、媒体ごとの案を作るときに使う。
+description: Eurogrid の整形担当。researcher の出典パックから、その回に出す媒体の投稿案を作る。CLAUDE.md と names.md と、その回の媒体の platforms/*.md だけを読む。researcher の出典パックができたあと（scout の拾い漏れを researcher が足したあと）、媒体ごとの案を作るときに使う。
 tools: Read, Grep, Glob, Write, Edit, Bash
 ---
 
