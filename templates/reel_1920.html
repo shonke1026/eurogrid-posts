@@ -1,8 +1,8 @@
 <!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="brand.css"><style>
 /* リール・TikTok の型 1080×1920、30fps。フレーム番号から画面を決める（Remotion と同じ考え方。2026-11-14 試作から）。写真・映像は使わない
    使い方：このファイルを posts/<フォルダ>/reel.html にコピーし、4つの場面の文と、下の CAP（字幕）を書きかえる
-   場面の秒（S）は型で固定：場面1 0〜3.2、場面2 3.2〜7.0、場面3 7.0〜10.8、場面4 10.8〜14.4、エンドカード 14.4〜18.0（whoosh と同じ秒。2026-12-08 ユーロの決定）
-   エンドカードはロゴだけの仮置き。本番の固定エンドカード（視覚ロゴ＋サウンドロゴ v2）はユーロの組み立てで入れる
+   場面の秒（S）は型で固定：場面1 0〜3.2、場面2 3.2〜7.0、場面3 7.0〜10.8、場面4 10.8〜14.4（whoosh と同じ秒。2026-12-08 ユーロの決定）
+   14.4〜18.0 秒はユーロが組み立てるエンドカード（まとめの文＋ロゴ）の範囲で、この型では置かない（2026-12-08 17:34 ユーロ）
    書き出し：python3 templates/render_reel.py posts/<フォルダ>/reel.html posts/<フォルダ>/reel.mp4
    ?guide を付けて開くと安全な範囲（上下285pxを除く中央）を表示。字幕と大事な文字はその中、右下は空ける
    1場面目は結論（デザイン仕様 v1.1 の表紙と同じ）。結果にふれる24時間以内は、1場面目に結果を出さない（CLAUDE.md の5） */
@@ -47,14 +47,12 @@ body{width:1080px;height:1920px;position:relative;--pad:72px}
 <div class="s" id="s4"><div class="view"><div class="lab">EUROGRIDの見方</div><div class="h t">Eurogridの<br>見方を<br>短く</div>
  <div class="src">出典：媒体名（日付）、媒体名（日付）　PRではありません</div><div class="logo logo2"><span class="mark"><i></i><i></i></span>Eurogrid</div></div></div>
 
-<div class="s" id="s5"><div class="logo" style="left:0;right:0;top:880px;justify-content:center;font-size:96px"><span class="mark"><i></i><i></i></span>Eurogrid</div></div>
-
 <div class="cap" id="cap"></div>
 <div class="safe"></div>
 <script>
 const FPS=30, DUR=18*FPS;
 // 場面：開始・終了（秒）
-const S=[[0,3.2],[3.2,7.0],[7.0,10.8],[10.8,14.4],[14.4,18]];
+const S=[[0,3.2],[3.2,7.0],[7.0,10.8],[10.8,14.4]];
 const CAP=[[0,3.2,"字幕1：結論"],
  [3.2,5.1,"字幕2：本人の言葉"],
  [5.1,7.0,"字幕3：要点"],
@@ -67,7 +65,7 @@ function setFrame(f){
   const t=f/FPS;
   S.forEach(([a,b],i)=>{
     const el=document.getElementById('s'+(i+1));
-    const fin=ease((t-a)/0.35), fout=i<S.length-1?ease((t-(b-0.25))/0.25):0;
+    const fin=ease((t-a)/0.35), fout=b<DUR/FPS?ease((t-(b-0.25))/0.25):0;
     const on=t>=a-0.01&&t<b+0.3;
     const o=on?Math.max(0,fin-fout):0;
     el.style.opacity=o;
