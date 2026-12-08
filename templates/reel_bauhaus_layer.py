@@ -29,19 +29,21 @@
 今の型（templates/reel_1920.html をコピーして文面を入れた reel.html）は書きかえず、
 その html を読んで図形の層（SVG、文字の下）を差しこんだ別の html を作る。書き出しは今の render_reel.py のまま。
 
-  python3 templates/reel_bauhaus_layer.py build  <reel.html> <出力.html>
+  python3 templates/reel_bauhaus_layer.py build  <reel.html> <出力.html>   # 文面を入れ終えた reel.html で行う
   python3 templates/reel_bauhaus_layer.py check  <html> 2.9 6.6 ...   # 文字と図形の重なり・安全域を数える
   python3 templates/reel_bauhaus_layer.py stills <html> <出力フォルダ> 2.9 6.6 ...
   python3 templates/render_reel.py <出力.html> <出力.mp4>
 
-決まり（CLAUDE.md の13、brand.css が正本。ユーロの前提 12/8 17:17）
+決まり（CLAUDE.md の13、brand.css が正本。ユーロの前提 12/8 17:17、図形の位置の方針 12/8 17:26）
 - 色は brand.css の変数だけ（--es・--es2・--it・--it-stripe・--logo-l）。緑は細い線だけ
-- 場面の時刻は reel.html の S をそのまま読む（3.2／7.0／10.8／14.4 秒）。120 BPM には合わせず、場面の頭から 0.5 秒ごとに1動作
-- 図形は網目 90px（縦の原点はキッカーの上端 330px）の上で動き、移動は網目の整数倍。字幕の右（x>900）と安全域の外には置かない
-- 図形は文字の下に敷く。置き場所は見出し・字幕のあいだの空き（y 870〜1230。字幕の箱まで 60px 空ける）。文字は足さない
-- 写真・映像・音は使わない
-- 位置は今の型の文字の位置（over 430px、big 500px、fact 470px、view 420px、cap 1290px）に合わせた固定値。
-  型の文字の位置が変わったら、check で重なりを数えて直す
+- 場面の時刻は reel.html の S をそのまま読む（型の 3.2／7.0／10.8／14.4 秒）。120 BPM には合わせず、場面の頭から 0.5 秒ごとに1動作
+- 図形は網目 90px の上で動き、移動は網目の整数倍。字幕の右（x>900）と安全域の外には置かない
+- 図形は文字の下に敷く。文字は足さない。写真・映像・音は使わない
+- 図形の位置は決め打ちにしない。副題（字幕・補足の文字。この型では字幕の箱 .cap）の下端にひも付ける：
+  build のときに Playwright でページを開き、場面ごとにその場面の字幕をすべて出して .cap の下端を読み、いちばん下を取る。
+  図形の上端＝その下端＋GAP（45px、半網目）。下の限りは安全域の下端（285＋1350＝1635px）。
+  あいている高さが図形の高さに足りなければ、左下（x 90）を軸に縮める。あいている高さが MIN_H（90px、1網目）未満なら、その場面は図形を出さない
+- 文面を変えたら build をやり直す（位置は build のときのページから取るため）
 """
 import json, pathlib, sys
 from playwright.sync_api import sync_playwright
@@ -64,7 +66,9 @@ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const io2=u=>(u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2);   // power2.inOut、オーバーシュートなし
 const in2=u=>u*u;                                      // 着地は止まるように
 const prog=(t,t0,t1)=>clamp((t-t0)/(t1-t0));
-const M=90, Y0=330, YB=1230;  // 網目 90px。縦の原点はキッカーの上端 330px（安全域の上端 285px＋半網目）。図形の下端は YB（字幕の箱 1290px の 60px 上）
+const M=90, YB=1230;  // 網目 90px。図形はいったん下端 YB の設計の座標で描き、場面ごとの g の transform で置き場所に移す
+const FIT=__FIT__;   // build のときにページから取った、場面ごとの置き場所（top：図形の上端、k：縮める率、show：出すか、need：設計の高さ）
+const X0=90;         // 縮めるときの軸（左端）
 const svg=document.getElementById('bh');
 document.body.insertBefore(svg,document.body.firstChild);  // 文字の下に敷く（帯・キッカーより下）
 const $=id=>document.getElementById(id);
@@ -74,7 +78,10 @@ const tri=(x0,y1,w)=>`M${x0},${y1}L${x0+w},${y1}L${x0},${y1-w}Z`;
 const DEG=Math.PI/180;
 function bh(t){
   // 各場面の図形の濃さは、その場面の文字の濃さに合わせる（切りかえの時刻は型の S のまま）
-  for(let i=1;i<=4;i++){const s=$('s'+i);$('bh'+i).style.opacity=s?s.style.opacity||0:0;}
+  for(let i=1;i<=4;i++){const s=$('s'+i),f=FIT[i-1],g=$('bh'+i);
+    g.style.opacity=(s&&f.show)?(s.style.opacity||0):0;
+    // 設計の帯 [YB-need, YB] を [top, top+need*k] に移す
+    g.setAttribute('transform',`translate(${X0},${f.top}) scale(${f.k}) translate(${-X0},${-(YB-f.need)})`);}
   // 場面1 表紙：左に赤い円、右に青い正方形、あいだに金の仕切り
   let a=S[0][0];
   $('b1d').setAttribute('height',360*io2(prog(t,a,a+0.5)));
@@ -88,7 +95,6 @@ function bh(t){
   // 場面3 イタリア：青の正方形が2つに割れる、青の半円が1網目すべる、緑は細い線だけ
   a=S[2][0];
   const k3=io2(prog(t,a+0.3,a+0.6));
-  // 場面3は文字（チップ）が下まで来るので、図形は2網目の高さ（y 1050〜1230）に収める
   $('b3l').setAttribute('height',180*k3);$('b3r').setAttribute('height',180*k3);
   $('b3l').setAttribute('y',YB-180*k3);$('b3r').setAttribute('y',YB-180*k3);
   $('b3r').setAttribute('x',630+M*io2(prog(t,a+0.8,a+1.3)));
@@ -118,16 +124,56 @@ CHECK_JS = r"""t=>{
   for(const e of texts){const r=e.getBoundingClientRect();
     const hits=shapes.filter(s=>ov(r,s.r)).map(s=>s.id);
     out.push({cls:e.className,text:e.textContent.trim().slice(0,16),top:Math.round(r.top),bottom:Math.round(r.bottom),right:Math.round(r.right),inSafe:r.top>=285&&r.bottom<=1635,hits});}
-  return {t,texts:out,shapes:shapes.map(s=>({id:s.id,l:Math.round(s.r.left),t:Math.round(s.r.top),r:Math.round(s.r.right),b:Math.round(s.r.bottom)}))};
+  return {t,texts:out,shapes:shapes.map(s=>({id:s.id,l:Math.round(s.r.left),t:Math.round(s.r.top),r:Math.round(s.r.right),b:Math.round(s.r.bottom),inSafe:s.r.top>=284.5&&s.r.bottom<=1635.5&&s.r.right<=900.5}))};
 }"""
+
+
+ANCHOR = ".cap"          # 副題（字幕・補足の文字）。この型では字幕の箱
+GAP, MIN_H = 45, 90      # 副題の下端からの空き（半網目）、出す最低の高さ（1網目）
+SAFE_TOP, SAFE_BOTTOM = 285, 285 + 1350
+NEED = [360, 270, 180, 180]  # 場面1〜4の図形の設計の高さ（場面1：円と正方形 360、場面2：四分円 270、場面3：正方形 180、場面4：半円 180）
+
+MEASURE_JS = r"""a=>{
+  const [sel,FPS]=a; const out=[];
+  for(let i=0;i<4;i++){
+    const [s0,s1]=S[i]; let bottom=null;
+    // その場面にかかる字幕をすべて出して、下端のいちばん下を取る（字幕は出たあと 0.2 秒で濃くなるので、頭から 0.3 秒後で読む）
+    for(const [c0,c1,txt] of CAP){ if(!txt||c1<=s0||c0>=s1) continue;
+      const t=Math.max(c0,s0)+Math.min(0.3,(Math.min(c1,s1)-Math.max(c0,s0))/2);
+      setFrame(Math.round(t*FPS)); const r=document.querySelector(sel).getBoundingClientRect();
+      bottom=Math.max(bottom??0,r.bottom); }
+    if(bottom===null){ setFrame(Math.round(s0*FPS)); bottom=document.querySelector(sel).getBoundingClientRect().top; }
+    out.push(bottom);
+  }
+  setFrame(0); return out;
+}"""
+
+
+def fit(bottoms):
+    res = []
+    for b, need in zip(bottoms, NEED):
+        top = round(b) + GAP
+        avail = SAFE_BOTTOM - top
+        show = avail >= MIN_H
+        k = 1.0 if avail >= need else (round(avail / need, 4) if show else 0.0)
+        res.append({"anchor": round(b), "top": top, "avail": avail, "need": need, "k": k, "show": show})
+    return res
 
 
 def build(src, out):
     src = pathlib.Path(src); out = pathlib.Path(out)
     html = src.read_text()
     assert "window.setFrame=setFrame" in html and "const S=" in html, "今のリールの型（setFrame と S）ではない"
+    with sync_playwright() as p:
+        b, pg = _page(p, src)
+        bottoms = pg.evaluate(MEASURE_JS, [ANCHOR, 30])
+        b.close()
+    f = fit(bottoms)
+    for i, x in enumerate(f, 1):
+        print(f"場面{i}: 副題の下端 y{x['anchor']} → 図形の上端 y{x['top']}、あき {x['avail']}px／設計 {x['need']}px → "
+              + (f"縮める率 {x['k']}" if x["show"] else "出さない（1網目未満）"))
     i = html.rindex("</body>")
-    out.write_text(html[:i] + LAYER + html[i:])
+    out.write_text(html[:i] + LAYER.replace("__FIT__", json.dumps(f)) + html[i:])
     print("ok", out)
 
 
@@ -152,6 +198,9 @@ def check(html, times):
                 flag = ("重なり:" + ",".join(x["hits"]) if x["hits"] else "") + ("" if x["inSafe"] else " 安全域の外")
                 bad += bool(flag.strip())
                 print(f"{t:5.2f}s {x['cls'][:10]:10} {x['text']:16} y{x['top']}-{x['bottom']} 右{x['right']} {flag}")
+            for x in r["shapes"]:
+                if not x["inSafe"]:
+                    bad += 1; print(f"{t:5.2f}s 図形 {x['id']} 安全域の外（または x>900）")
             print(f"{t:5.2f}s 図形: " + json.dumps(r["shapes"], ensure_ascii=False))
         b.close()
     print("問題", bad)
