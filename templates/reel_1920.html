@@ -1,6 +1,8 @@
 <!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="brand.css"><style>
 /* リール・TikTok の型 1080×1920、30fps。フレーム番号から画面を決める（Remotion と同じ考え方。2026-11-14 試作から）。写真・映像は使わない
-   使い方：このファイルを posts/<フォルダ>/reel.html にコピーし、4つの場面の文と、下の S（場面の秒）・CAP（字幕）を書きかえる
+   使い方：このファイルを posts/<フォルダ>/reel.html にコピーし、4つの場面の文と、下の CAP（字幕）を書きかえる
+   場面の秒（S）は型で固定：場面1 0〜3.2、場面2 3.2〜7.0、場面3 7.0〜10.8、場面4 10.8〜14.4、エンドカード 14.4〜18.0（whoosh と同じ秒。2026-12-08 ユーロの決定）
+   エンドカードはロゴだけの仮置き。本番の固定エンドカード（視覚ロゴ＋サウンドロゴ v2）はユーロの組み立てで入れる
    書き出し：python3 templates/render_reel.py posts/<フォルダ>/reel.html posts/<フォルダ>/reel.mp4
    ?guide を付けて開くと安全な範囲（上下285pxを除く中央）を表示。字幕と大事な文字はその中、右下は空ける
    1場面目は結論（デザイン仕様 v1.1 の表紙と同じ）。結果にふれる24時間以内は、1場面目に結果を出さない（CLAUDE.md の5） */
@@ -45,18 +47,21 @@ body{width:1080px;height:1920px;position:relative;--pad:72px}
 <div class="s" id="s4"><div class="view"><div class="lab">EUROGRIDの見方</div><div class="h t">Eurogridの<br>見方を<br>短く</div>
  <div class="src">出典：媒体名（日付）、媒体名（日付）　PRではありません</div><div class="logo logo2"><span class="mark"><i></i><i></i></span>Eurogrid</div></div></div>
 
+<div class="s" id="s5"><div class="logo" style="left:0;right:0;top:880px;justify-content:center;font-size:96px"><span class="mark"><i></i><i></i></span>Eurogrid</div></div>
+
 <div class="cap" id="cap"></div>
 <div class="safe"></div>
 <script>
 const FPS=30, DUR=18*FPS;
 // 場面：開始・終了（秒）
-const S=[[0,3.6],[3.6,8.6],[8.6,13.4],[13.4,18]];
-const CAP=[[0,3.6,"字幕1：結論"],
- [3.6,6.2,"字幕2：本人の言葉"],
- [6.2,8.6,"字幕3：要点"],
- [8.6,11,"字幕4：スペイン側"],
- [11,13.4,"字幕5：イタリア側"],
- [13.4,18,"字幕6：Eurogridの見方"]];
+const S=[[0,3.2],[3.2,7.0],[7.0,10.8],[10.8,14.4],[14.4,18]];
+const CAP=[[0,3.2,"字幕1：結論"],
+ [3.2,5.1,"字幕2：本人の言葉"],
+ [5.1,7.0,"字幕3：要点"],
+ [7.0,8.9,"字幕4：スペイン側"],
+ [8.9,10.8,"字幕5：イタリア側"],
+ [10.8,14.4,"字幕6：Eurogridの見方"],
+ [14.4,18,""]];
 const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
 function setFrame(f){
   const t=f/FPS;
@@ -77,7 +82,7 @@ function setFrame(f){
   document.querySelector('#s3 .it').style.transform=`translateX(${(1-ease((s3-0.25)/0.45))*540}px)`;
   const c=CAP.find(([a,b])=>t>=a&&t<b)||CAP[CAP.length-1];
   const cap=document.getElementById('cap');cap.textContent=c[2];
-  const ct=t-c[0];cap.style.opacity=ease(ct/0.2);
+  const ct=t-c[0];cap.style.opacity=c[2]?ease(ct/0.2):0;
 }
 window.setFrame=setFrame;window.DUR=DUR;
 if(location.search.includes('guide'))document.body.classList.add('guide');
