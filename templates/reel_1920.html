@@ -78,6 +78,10 @@ function setFrame(f){
   const s3=t-S[2][0];
   document.querySelector('#s3 .es').style.transform=`translateX(${-(1-ease(s3/0.45))*540}px)`;
   document.querySelector('#s3 .it').style.transform=`translateX(${(1-ease((s3-0.25)/0.45))*540}px)`;
+  // 14.4 秒以降は帯とキッカーも出さない（場面4と同じ 14.15〜14.4 秒で薄れる。2026-12-08 17:39 ユーロ）
+  const endO=1-ease((t-(S[3][1]-0.25))/0.25);
+  document.getElementById('band').style.opacity=endO;
+  document.getElementById('kick').style.opacity=endO;
   const c=CAP.find(([a,b])=>t>=a&&t<b)||CAP[CAP.length-1];
   const cap=document.getElementById('cap');cap.textContent=c[2];
   const ct=t-c[0];cap.style.opacity=c[2]?ease(ct/0.2):0;
