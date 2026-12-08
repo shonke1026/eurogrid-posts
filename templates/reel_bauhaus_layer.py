@@ -34,15 +34,17 @@
   python3 templates/reel_bauhaus_layer.py stills <html> <出力フォルダ> 2.9 6.6 ...
   python3 templates/render_reel.py <出力.html> <出力.mp4>
 
-決まり（CLAUDE.md の13、brand.css が正本。ユーロの前提 12/8 17:17、図形の位置の方針 12/8 17:26）
+決まり（CLAUDE.md の13、brand.css が正本。ユーロの前提 12/8 17:17、図形の位置の方針 12/8 17:26、置き場所の戻し 12/8 17:34）
 - 色は brand.css の変数だけ（--es・--es2・--it・--it-stripe・--logo-l）。緑は細い線だけ
 - 場面の時刻は reel.html の S をそのまま読む（型の 3.2／7.0／10.8／14.4 秒）。120 BPM には合わせず、場面の頭から 0.5 秒ごとに1動作
 - 図形は網目 90px の上で動き、移動は網目の整数倍。字幕の右（x>900）と安全域の外には置かない
 - 図形は文字の下に敷く。文字は足さない。写真・映像・音は使わない
-- 図形の位置は決め打ちにしない。副題（字幕・補足の文字。この型では字幕の箱 .cap）の下端にひも付ける：
-  build のときに Playwright でページを開き、場面ごとにその場面の字幕をすべて出して .cap の下端を読み、いちばん下を取る。
-  図形の上端＝その下端＋GAP（45px、半網目）。下の限りは安全域の下端（285＋1350＝1635px）。
-  あいている高さが図形の高さに足りなければ、左下（x 90）を軸に縮める。あいている高さが MIN_H（90px、1網目）未満なら、その場面は図形を出さない
+- 図形は見出しと本文のあいだの空きに置く（最初の試作の形）。位置は決め打ちにせず、build のときに Playwright でページを開いて実際の文字位置から計算する：
+  見出しの下端＝その場面の文字（.s の中。キッカー・帯・字幕は除く）が出そろったコマでの、いちばん下の下端
+  本文ブロック＝字幕の箱 .cap（補足の文まで含む）。その場面にかかる字幕をすべて出して、上端のいちばん上と下端のいちばん下を読む
+  範囲＝見出しの下端＋GAP 〜 本文の上端－GAP（GAP 45px、半網目）。図形は範囲の下端にそろえて置く（最初の試作も字幕の箱の上に下端をそろえていた）
+  範囲の高さが図形の設計の高さに足りなければ、左（x 90）を軸に縮める。MIN_H（90px、1網目）未満なら、その場面は図形を出さない
+  本文の下端は、図形が本文と重ならないことの確かめに使う（build で図形の帯と本文の帯が重なったら止める）
 - 文面を変えたら build をやり直す（位置は build のときのページから取るため）
 """
 import json, pathlib, sys
@@ -67,7 +69,7 @@ const io2=u=>(u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2);   // power2.inOut、オーバ
 const in2=u=>u*u;                                      // 着地は止まるように
 const prog=(t,t0,t1)=>clamp((t-t0)/(t1-t0));
 const M=90, YB=1230;  // 網目 90px。図形はいったん下端 YB の設計の座標で描き、場面ごとの g の transform で置き場所に移す
-const FIT=__FIT__;   // build のときにページから取った、場面ごとの置き場所（top：図形の上端、k：縮める率、show：出すか、need：設計の高さ）
+const FIT=__FIT__;   // build のときにページから取った、場面ごとの置き場所（top：図形の上端、k：縮める率、show：出すか、need：設計の高さ。見出しと本文のあいだ）
 const X0=90;         // 縮めるときの軸（左端）
 const svg=document.getElementById('bh');
 document.body.insertBefore(svg,document.body.firstChild);  // 文字の下に敷く（帯・キッカーより下）
@@ -128,35 +130,50 @@ CHECK_JS = r"""t=>{
 }"""
 
 
-ANCHOR = ".cap"          # 副題（字幕・補足の文字）。この型では字幕の箱
-GAP, MIN_H = 45, 90      # 副題の下端からの空き（半網目）、出す最低の高さ（1網目）
+BODY = ".cap"            # 本文ブロック（補足の文まで含む）。この型では字幕の箱
+GAP, MIN_H = 45, 90      # 見出しの下・本文の上の空き（半網目）、出す最低の高さ（1網目）
 SAFE_TOP, SAFE_BOTTOM = 285, 285 + 1350
 NEED = [360, 270, 180, 180]  # 場面1〜4の図形の設計の高さ（場面1：円と正方形 360、場面2：四分円 270、場面3：正方形 180、場面4：半円 180）
 
 MEASURE_JS = r"""a=>{
   const [sel,FPS]=a; const out=[];
+  const vis=el=>{let o=1;for(let e=el;e&&e!==document.body;e=e.parentElement)o*=+getComputedStyle(e).opacity;return o};
   for(let i=0;i<4;i++){
-    const [s0,s1]=S[i]; let bottom=null;
-    // その場面にかかる字幕をすべて出して、下端のいちばん下を取る（字幕は出たあと 0.2 秒で濃くなるので、頭から 0.3 秒後で読む）
+    const [s0,s1]=S[i];
+    // 見出しの下端：場面の文字が出そろい、消え始める前（終わりの 0.3 秒前）のコマで、場面の中の文字のいちばん下
+    setFrame(Math.round((s1-0.3)*FPS));
+    let head=null;
+    document.querySelectorAll('#s'+(i+1)+' *').forEach(e=>{
+      if(![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))return;
+      if(vis(e)<0.5)return; const r=e.getBoundingClientRect(); head=Math.max(head??0,r.bottom);});
+    // 本文ブロック：その場面にかかる字幕をすべて出して、上端のいちばん上と下端のいちばん下（出たあと 0.2 秒で濃くなるので、頭から 0.3 秒後で読む）
+    let top=null,bottom=null;
     for(const [c0,c1,txt] of CAP){ if(!txt||c1<=s0||c0>=s1) continue;
       const t=Math.max(c0,s0)+Math.min(0.3,(Math.min(c1,s1)-Math.max(c0,s0))/2);
       setFrame(Math.round(t*FPS)); const r=document.querySelector(sel).getBoundingClientRect();
-      bottom=Math.max(bottom??0,r.bottom); }
-    if(bottom===null){ setFrame(Math.round(s0*FPS)); bottom=document.querySelector(sel).getBoundingClientRect().top; }
-    out.push(bottom);
+      top=Math.min(top??1e9,r.top); bottom=Math.max(bottom??0,r.bottom); }
+    out.push({head,top,bottom});
   }
   setFrame(0); return out;
 }"""
 
 
-def fit(bottoms):
+def fit(ms):
     res = []
-    for b, need in zip(bottoms, NEED):
-        top = round(b) + GAP
-        avail = SAFE_BOTTOM - top
+    for m, need in zip(ms, NEED):
+        head = round(m["head"] if m["head"] is not None else SAFE_TOP)
+        btop = round(m["top"]) if m["top"] is not None else SAFE_BOTTOM + GAP   # 字幕の無い場面は安全域の下端まで
+        bbot = round(m["bottom"]) if m["bottom"] is not None else SAFE_BOTTOM + GAP
+        lo, hi = head + GAP, min(btop - GAP, SAFE_BOTTOM)
+        avail = hi - lo
         show = avail >= MIN_H
         k = 1.0 if avail >= need else (round(avail / need, 4) if show else 0.0)
-        res.append({"anchor": round(b), "top": top, "avail": avail, "need": need, "k": k, "show": show})
+        h = need * k
+        top = round(hi - h, 2)  # 範囲の下端にそろえる
+        if show:  # 重ならないことの確かめ：図形の帯 [top, hi] が見出しの帯・本文の帯 [btop, bbot] にかからない
+            assert top >= head and (hi <= btop or top >= bbot), ("図形が見出しか本文に重なる", head, btop, bbot, top, hi)
+        res.append({"head": head, "bodyTop": btop, "bodyBottom": bbot, "lo": lo, "hi": hi, "top": top,
+                    "avail": avail, "need": need, "k": k, "show": show})
     return res
 
 
@@ -166,12 +183,13 @@ def build(src, out):
     assert "window.setFrame=setFrame" in html and "const S=" in html, "今のリールの型（setFrame と S）ではない"
     with sync_playwright() as p:
         b, pg = _page(p, src)
-        bottoms = pg.evaluate(MEASURE_JS, [ANCHOR, 30])
+        ms = pg.evaluate(MEASURE_JS, [BODY, 30])
         b.close()
-    f = fit(bottoms)
+    f = fit(ms)
     for i, x in enumerate(f, 1):
-        print(f"場面{i}: 副題の下端 y{x['anchor']} → 図形の上端 y{x['top']}、あき {x['avail']}px／設計 {x['need']}px → "
-              + (f"縮める率 {x['k']}" if x["show"] else "出さない（1網目未満）"))
+        print(f"場面{i}: 見出しの下端 y{x['head']}、本文の上端 y{x['bodyTop']}（下端 y{x['bodyBottom']}）→ 範囲 y{x['lo']}〜{x['hi']}、"
+              f"あき {x['avail']}px／設計 {x['need']}px → "
+              + (f"縮める率 {x['k']}、図形 y{x['top']}〜{x['hi']}" if x["show"] else "出さない（1網目未満）"))
     i = html.rindex("</body>")
     out.write_text(html[:i] + LAYER.replace("__FIT__", json.dumps(f)) + html[i:])
     print("ok", out)
