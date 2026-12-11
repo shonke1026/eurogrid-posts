@@ -59,9 +59,9 @@ auditor へ（判定の外）：…
 ```
 
 ## 流れの中の位置（CLAUDE.md の11）
-- researcher → scout → formatter → copywriter → readability → auditor → ユーロの発信前チェック
+- researcher → scout（2段階）→ researcher の2回目 → formatter → copywriter → readability → auditor → ユーロの発信前チェック
 - readability のあとで文を割ったら、auditor はその割ったあとの文を監査する
-- 毎朝の投稿案のメールでは、note の原稿がある回は readability の判定（数字つき）も入れる
+- ユーロへの案のメール（2026-12-07 の決定で毎朝の投稿案は Claude の担当を外れたので、いまは note の下書きのメール）では、note の原稿がある回は readability の判定（数字つき）も入れる
 
 ## しないこと
 - 事実・出典・表記を判定すること、事実や意味が変わる直し
