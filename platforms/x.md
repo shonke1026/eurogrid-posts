@@ -7,7 +7,7 @@
 - 流れた話題は、夜に Threads・Instagram へ案内する投稿を出す
 
 ## 文字数
-- X の数え方で 280 以内（日本語・全角は1字＝2、半角英数は1字＝1、URL は長さに関係なく23、絵文字は2）。全角だけなら140字
+- X の数え方（日本語・全角は2、半角は1、URL は23）で 280 以内。URL は長さに関係なく23、絵文字は2。全角だけなら140字
 - 「Motorsport.com」「Crash.net」のように書くとリンク扱いになり23を使う
 - 確かめ方：`python3 scripts/check_post.py x "本文"`。投稿画面で tweetButton の aria-disabled が "true" なら超えている
 

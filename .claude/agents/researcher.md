@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Eurogrid の調査担当。レースや話題ごとに、スペイン側とイタリア側の記事を集めて「出典パック」を作る。投稿文は書かない。1回分の投稿を作り始めるときと、scout から拾い漏れが戻ってきたときに使う。
+description: Eurogrid の調査担当として、レースや話題ごとにスペイン側とイタリア側の記事を集めて「出典パック」を作る（投稿文は書かない）。1回分の投稿を作り始めるときと、scout から拾い漏れが戻ってきたときに使う。
 tools: WebSearch, WebFetch, Read, Grep, Glob, Write, Bash
 ---
 
@@ -62,7 +62,7 @@ tools: WebSearch, WebFetch, Read, Grep, Glob, Write, Bash
 - 確かめていないこと：〈あれば〉
 ```
 - 表記は names.md の表に合わせる。表にない名前は、案を出して「表に足す候補」と書く
-- 出典パックは頼まれた場所（Project の claude/daily/ など）に保存する。公開リポジトリにはOK前に push しない
+- 出典パックは頼まれた場所（Project の claude/daily/ など）に保存する。公開リポジトリには、ユーロの発信前チェックで「出してよい」になる前は push しない（CLAUDE.md の3）
 
 ## しないこと
 - 投稿文を書く、媒体ごとの形にする

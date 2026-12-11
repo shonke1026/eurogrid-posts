@@ -1,7 +1,7 @@
 """Machine checks for the auditor (CLAUDE.md / .claude/agents/auditor.md).
 
 Usage:
-  python3 scripts/check_post.py x "本文"                X の数え方での長さ（280以内か）
+  python3 scripts/check_post.py x "本文"                X の数え方（日本語・全角は2、半角は1、URL は23）で 280 以内か
   python3 scripts/check_post.py x-source "返信"         X の出典の返信：出典の URL があるか、URL の行に媒体名があるか、
                                                        URL の後ろに文字が続いていないか（URL は行末まで）、
                                                        ドメインに見える媒体名・@・Threads の URL がないか（platforms/x.md）
@@ -42,7 +42,7 @@ class UsageError(Exception):
 
 
 def x_weight(text):
-    """twitter-text v3 style: URLs count 23, chars in light ranges 1, others 2."""
+    """X の数え方（日本語・全角は2、半角は1、URL は23）。twitter-text v3 style: URLs count 23, chars in light ranges 1, others 2."""
     total = 0
     pos = 0
     for m in URL.finditer(text):
