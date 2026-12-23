@@ -9,7 +9,7 @@ Usage:
   python3 scripts/check_post.py instagram "本文"        Instagram：Amazonリンクなし、ハッシュタグ3〜5個
   python3 scripts/check_post.py tiktok "本文"           TikTok：Amazonリンクなし
   python3 scripts/check_post.py note-title "タイトル"   note：国旗の絵文字なし
-  python3 scripts/check_post.py note-body <body.html>  note：tag=eurogridnote-22、PR表記、アソシエイト表示
+  python3 scripts/check_post.py note-body <body.html>  note：tag=eurogridnote-22、PR表記、アソシエイト表示（PR表記があれば必須）
   python3 scripts/check_post.py folder posts/<フォルダ>  post.json と x.json（あれば）をまとめて確かめる
 
 Exit code: 0 = OK, 1 = NG がある, 2 = 使い方のまちがい（種類・引数・ファイル）。
@@ -122,6 +122,10 @@ def check(kind, text, label=None):
                 errs.append("note: 冒頭のPR表記がない")
             if ASSOC not in text:
                 errs.append("note: アソシエイトの表示がない")
+        elif PR_HEAD in text and ASSOC not in text:
+            # 2026-12-23 ユーロOK：PR 表記があれば、Amazon のリンクがなくても末尾のアソシエイト表示を必須にする。
+            # HTML・Markdown・「■」見出しのどの原稿でも効くよう、タグでなく文字列で見る
+            errs.append("note: PR表記があるのに、末尾のアソシエイトの表示がない")
         for h in re.findall(r"<h[23][^>]*>(.*?)</h[23]>", text, re.S):
             if FLAG.search(h):
                 errs.append(f"note: 見出しに国旗の絵文字 {h}")

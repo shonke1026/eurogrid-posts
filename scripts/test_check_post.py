@@ -155,6 +155,47 @@ class Text(unittest.TestCase):
                          'Amazonのアソシエイトとして、Eurogridは適格販売により収入を得ています。')
             self.assertEqual(run("note-body", str(p))[0], 0)
 
+    # PR 表記があれば、末尾のアソシエイト表示も必須（2026-12-23 ユーロOK）。HTML・Markdown・「■」見出しのどれでも文字列で効く
+    PR = "※この記事にはアフィリエイトリンク（PR）が含まれます。"
+    ASSOC = "Amazonのアソシエイトとして、Eurogridは適格販売により収入を得ています。"
+    BODIES = {"html": "<h2>見出し</h2><p>本文</p>", "md": "## 見出し\n\n本文\n", "square": "■見出し\n本文\n"}
+
+    def note_body(self, text, name="b.md"):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d, name)
+            p.write_text(text)
+            return run("note-body", str(p))
+
+    def test_note_body_pr_without_assoc_ng(self):
+        for k, body in self.BODIES.items():
+            code, out = self.note_body(self.PR + "\n" + body)
+            self.assertEqual(code, 1, k)
+            self.assertIn("アソシエイトの表示がない", out, k)
+
+    def test_note_body_pr_and_assoc_ok(self):
+        for k, body in self.BODIES.items():
+            code, out = self.note_body(self.PR + "\n" + body + "\n" + self.ASSOC)
+            self.assertEqual(code, 0, f"{k}\n{out}")
+
+    def test_note_body_neither_ok(self):
+        for k, body in self.BODIES.items():
+            code, out = self.note_body(body)
+            self.assertEqual(code, 0, f"{k}\n{out}")
+
+    def test_note_body_link_without_pr_ng(self):
+        # 逆の場合（Amazon のリンクがあるのに PR 表記がない）は前から拾えている
+        link = "https://www.amazon.co.jp/dp/4087211649?tag=eurogridnote-22"
+        for k, body in self.BODIES.items():
+            code, out = self.note_body(body + "\n" + link + "\n" + self.ASSOC)
+            self.assertEqual(code, 1, k)
+            self.assertIn("冒頭のPR表記がない", out, k)
+
+    def test_note_body_link_and_pr_without_assoc_once(self):
+        # リンクありで表示なしのとき、NG の行は前と同じ1行だけ（重ねて出さない）
+        code, out = self.note_body(self.PR + "\nhttps://www.amazon.co.jp/dp/4087211649?tag=eurogridnote-22\n")
+        self.assertEqual(code, 1)
+        self.assertEqual(out.count("アソシエイトの表示がない"), 1, out)
+
 
 def folder(post=None, x=None):
     d = tempfile.TemporaryDirectory()
